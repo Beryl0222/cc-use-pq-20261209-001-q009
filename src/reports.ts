@@ -2,6 +2,7 @@ import { type Ledger, type Stock, type Ticket } from "./ledger.js";
 import { type Bytes, requireInput } from "./markup.js";
 import { whole } from "./exchange.js";
 import { ticketStatus } from "./dispatch.js";
+import { previewSummary } from "./preview.js";
 import type { ReadReport } from "./recovery.js";
 
 function intersect(a: Bytes,b: Bytes): boolean {
@@ -16,14 +17,32 @@ export function trace(ledger: Ledger,span: Bytes) {
     const operations=[ticket.proof,...ticket.actions].filter(row=>intersect(row.bytes,span));
     if(operations.length) tickets.push({source:ticket.source,ticket:ticket.ticket,operations});
   }
-  return {span,batches,books,tickets};
+  const samples=ledger.samples().filter(row=>intersect(row.proof.bytes,span));
+  const previewTickets=[];
+  for(const loan of ledger.loans()) {
+    const operations=[loan.proof,...loan.actions].filter(row=>intersect(row.bytes,span));
+    if(operations.length) previewTickets.push({source:loan.source,ticket:loan.ticket,operations});
+  }
+  const authorizations=[];
+  for(const auth of ledger.authorizations()) {
+    const operations=auth.fragments.map(fragment=>fragment.reference).filter(row=>intersect(row.bytes,span));
+    if(auth.activation && intersect(auth.activation.bytes,span)) {
+      operations.push({batch:auth.activation.batch,source:auth.activation.source,bytes:auth.activation.bytes});
+    }
+    if(operations.length) {
+      authorizations.push({source:auth.source,authorization:auth.authorization,
+        state:auth.complete?"complete":"incomplete",activated:auth.activated,operations});
+    }
+  }
+  return {span,batches,books,tickets,samples,previewTickets,authorizations};
 }
 
 function inventoryRow(row:Stock) {
   return {
     source:row.source, sku:row.sku, language:row.language,
     title:row.title,edition:row.edition,total:row.total,
-    reserved:row.dispatched,onHand:row.total-row.dispatched,proof:row.proof,
+    reserved:row.dispatched,onHand:row.total-row.dispatched,
+    promoted:row.promoted,promotions:row.promotions,proof:row.proof,
   };
 }
 
@@ -121,5 +140,6 @@ export function inspect(report:ReadReport) {
     fingerprint:report.digest,
     summary:sources(report.ledger),
     reservations:byStatus,
+    preview:previewSummary(report.ledger),
   };
 }

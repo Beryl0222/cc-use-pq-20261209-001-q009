@@ -11,6 +11,7 @@ import { inspect, inventory,receipts,trace } from "./reports.js";
 import { exportMaterials } from "./writer.js";
 
 import { availability,flows,reportWindow } from "./flows.js";
+import { authorizationReport,previewList,sampleDetail,sitePreview } from "./preview.js";
 
 const commands={
   flows:["source","site","language"],
@@ -30,6 +31,11 @@ const commands={
   ticket:["source","id"],
   certify:["selection","save"],
   verify:["certificate"],
+  preview:["site","source","language"],
+  samples:["site","source","language"],
+  sample:["source","sku","language","site"],
+  authorizations:["source","authorization"],
+  auth:["source","authorization"],
 } as const;
 
 type Command=keyof typeof commands;
@@ -112,8 +118,22 @@ async function execute(command:Command,options:Options) {
     case "tickets":
       return ticketReport(ledger,{site:options.optional("site"),after:options.optional("after"),
         limit:options.number("limit",20),status:statusOption(options.optional("status"))});
-    case "site":
-      return siteReport(ledger,options.id("id"));
+    case "site": {
+      const id=options.id("id");
+      return {...siteReport(ledger,id),preview:sitePreview(ledger,id)};
+    }
+    case "preview":
+    case "samples":
+      return previewList(ledger,{site:options.optional("site"),source:options.optional("source"),
+        language:options.optional("language")?language(options.optional("language")!,0):undefined});
+    case "authorizations":
+    case "auth":
+      return authorizationReport(ledger,{source:options.optional("source"),authorization:options.optional("authorization")});
+    case "sample": {
+      const detail=sampleDetail(ledger,{source:options.id("source"),sku:options.id("sku"),
+        language:language(options.get("language"),0),site:options.optional("site")});
+      return {entries:detail.entries,evidence:await proofList(file,result,detail.references)};
+    }
     case "plan":
       return plan(ledger,readDemands(await readSmall(options.get("demand"),1024*1024)));
     case "reconcile":

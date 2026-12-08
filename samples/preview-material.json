@@ -1,0 +1,227 @@
+[
+  {
+    "source": "donor",
+    "id": "PSample",
+    "date": "2026-12-01",
+    "edition": 1,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "sample",
+        "sku": "Atlas",
+        "language": "zh",
+        "title": "山河图册",
+        "copies": 5,
+        "edition": 1,
+        "site": "sun",
+        "declaration": "Decl-Atlas-01"
+      },
+      {
+        "kind": "sample",
+        "sku": "Garden",
+        "language": "km",
+        "title": "សួនគំរូ",
+        "copies": 3,
+        "edition": 1,
+        "site": "sun",
+        "declaration": "Decl-Garden-01"
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PLoan",
+    "date": "2026-12-02",
+    "edition": 2,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "lend",
+        "sku": "Atlas",
+        "language": "zh",
+        "site": "sun",
+        "ticket": "Atlas-Loan",
+        "copies": 3
+      },
+      {
+        "kind": "lend",
+        "sku": "Garden",
+        "language": "km",
+        "site": "sun",
+        "ticket": "Garden-Loan",
+        "copies": 2
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PReturn",
+    "date": "2026-12-03",
+    "edition": 3,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "giveback",
+        "sku": "Atlas",
+        "language": "zh",
+        "site": "sun",
+        "ticket": "Atlas-Loan",
+        "copies": 1
+      },
+      {
+        "kind": "giveback",
+        "sku": "Garden",
+        "language": "km",
+        "site": "sun",
+        "ticket": "Garden-Loan",
+        "copies": 1
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PMixed",
+    "date": "2026-12-04",
+    "edition": 4,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "book",
+        "sku": "Atlas",
+        "language": "zh",
+        "title": "山河图册",
+        "copies": 4,
+        "edition": 1
+      },
+      {
+        "kind": "book",
+        "sku": "Bridge",
+        "language": "zh",
+        "title": "桥梁图说",
+        "copies": 3,
+        "edition": 1
+      },
+      {
+        "kind": "sample",
+        "sku": "Bridge",
+        "language": "zh",
+        "title": "桥梁图说",
+        "copies": 2,
+        "edition": 1,
+        "site": "sun",
+        "declaration": "Decl-Bridge-01"
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PAuthGarden1",
+    "date": "2026-12-05",
+    "edition": 5,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "authorize",
+        "authorization": "Auth-Garden",
+        "sku": "Garden",
+        "language": "km",
+        "copies": 2,
+        "part": 1,
+        "parts": 2,
+        "declaration": "Decl-Garden-01"
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PAuthActivate",
+    "date": "2026-12-06",
+    "edition": 6,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "authorize",
+        "authorization": "Auth-Garden",
+        "sku": "Garden",
+        "language": "km",
+        "copies": 1,
+        "part": 2,
+        "parts": 2,
+        "declaration": "Decl-Garden-01"
+      },
+      {
+        "kind": "authorize",
+        "authorization": "Auth-Atlas",
+        "sku": "Atlas",
+        "language": "zh",
+        "copies": 5,
+        "declaration": "Decl-Atlas-01"
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PAuthPending",
+    "date": "2026-12-07",
+    "edition": 7,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "authorize",
+        "authorization": "Auth-Bridge",
+        "sku": "Bridge",
+        "language": "zh",
+        "copies": 2,
+        "part": 1,
+        "parts": 2,
+        "declaration": "Decl-Bridge-01"
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PDispatch",
+    "date": "2026-12-08",
+    "edition": 8,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "send",
+        "sku": "Atlas",
+        "language": "zh",
+        "site": "sun",
+        "ticket": "Atlas-Formal",
+        "copies": 2
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "PSample",
+    "date": "2026-12-01",
+    "edition": 1,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "sample",
+        "sku": "Atlas",
+        "language": "zh",
+        "title": "山河图册",
+        "copies": 5,
+        "edition": 1,
+        "site": "sun",
+        "declaration": "Decl-Atlas-01"
+      },
+      {
+        "kind": "sample",
+        "sku": "Garden",
+        "language": "km",
+        "title": "សួនគំរូ",
+        "copies": 3,
+        "edition": 1,
+        "site": "sun",
+        "declaration": "Decl-Garden-01"
+      }
+    ]
+  }
+]

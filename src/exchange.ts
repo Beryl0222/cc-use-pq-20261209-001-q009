@@ -28,9 +28,46 @@ export interface Allocation {
   bytes: Bytes;
 }
 
+export interface SampleBook {
+  kind: "sample";
+  sku: string;
+  language: string;
+  title: string;
+  copies: number;
+  edition: number;
+  site: string;
+  declaration: string;
+  bytes: Bytes;
+  titleBytes: Bytes;
+}
+
+export interface PreviewAllocation {
+  kind: "lend" | "giveback";
+  sku: string;
+  language: string;
+  site: string;
+  ticket: string;
+  copies: number;
+  bytes: Bytes;
+}
+
+export interface AuthorizationEntry {
+  kind: "authorize";
+  authorization: string;
+  sku: string;
+  language: string;
+  copies: number;
+  part: number | null;
+  parts: number | null;
+  declaration: string | null;
+  bytes: Bytes;
+}
+
+export type Entry = Book | Allocation | SampleBook | PreviewAllocation | AuthorizationEntry;
+
 export interface Transfer {
   batch: Batch;
-  entries: (Book | Allocation)[];
+  entries: Entry[];
   bytes: Bytes;
   cancelled: boolean;
 }
@@ -88,6 +125,48 @@ function allocation(token: Token, kind: Allocation["kind"]): Allocation {
     copies:quantity(row.copies,1,3000,"copies",at),bytes:token.bytes};
 }
 
+function previewAllocation(token: Token, kind: PreviewAllocation["kind"]): PreviewAllocation {
+  const row = shape(token,["sku","language","site","ticket","copies"]);
+  const at = token.bytes.from;
+  return {kind, sku:identifier(row.sku,"sku",at),language:language(row.language,at),
+    site:identifier(row.site,"site",at),ticket:identifier(row.ticket,"ticket",at),
+    copies:quantity(row.copies,1,3000,"copies",at),bytes:token.bytes};
+}
+
+const AUTH_FIELDS = ["authorization","auth","id","sku","language","copies","part","index","seq","parts","blocks","declaration"];
+
+function authorizationEntry(token: Token): AuthorizationEntry {
+  const at = token.bytes.from;
+  const row = token.fields;
+  const unknown = Object.keys(row).filter(key=>!AUTH_FIELDS.includes(key));
+  requireInput(unknown.length===0,"fields",at,"授权标签的字段与交换约定不符");
+  const idText = row.authorization ?? row.auth ?? row.id;
+  requireInput(typeof idText === "string" && idText.length>0,"authorization",at,"授权记录缺少授权编号");
+  if (row.authorization && row.auth) {
+    requireInput(row.authorization===row.auth,"authorization",at,"同一授权使用了不一致的编号");
+  }
+  if ((row.authorization || row.auth) && row.id) {
+    requireInput((row.authorization ?? row.auth)===row.id,"authorization",at,"同一授权使用了不一致的编号");
+  }
+  const authorization = identifier(idText,"authorization",at);
+  const sku = identifier(row.sku ?? "","sku",at);
+  const locale = language(row.language ?? "",at);
+  const copies = quantity(row.copies ?? "",1,3000,"copies",at);
+  const partText = row.part ?? row.index ?? row.seq;
+  const partsText = row.parts ?? row.blocks;
+  let part: number | null = null;
+  let parts: number | null = null;
+  if (partText !== undefined || partsText !== undefined) {
+    requireInput(partText !== undefined && partsText !== undefined,"authorization_part",at,"授权分片必须同时给出序号和总数");
+    part = quantity(partText,1,9999,"part",at);
+    parts = quantity(partsText,1,9999,"parts",at);
+    requireInput(part <= parts,"authorization_part",at,"授权分片序号超出分片总数");
+  }
+  let declaration: string | null = null;
+  if (row.declaration !== undefined) declaration = identifier(row.declaration,"declaration",at);
+  return {kind:"authorize",authorization,sku,language:locale,copies,part,parts,declaration,bytes:token.bytes};
+}
+
 interface Opening {
   batch: Batch;
   entries: Transfer["entries"];
@@ -105,9 +184,15 @@ interface Title {
   valueBytes: Bytes | null;
 }
 
+interface SampleDraft extends Title {
+  site: string;
+  declaration: string;
+}
+
 export class Exchange {
   private open: Opening | null = null;
   private book: Title | null = null;
+  private sample: SampleDraft | null = null;
 
   constructor(private readonly accept: (item: Transfer)=>void) {}
 
@@ -116,6 +201,21 @@ export class Exchange {
     const at = token.bytes.from;
     this.book = {sku:identifier(row.sku,"sku",at),language:language(row.language,at),
       copies:quantity(row.copies,1,3000,"copies",at),edition:quantity(row.edition,1,9999,"book_edition",at),
+      start:token.bytes,value:"",valueBytes:null};
+  }
+
+  private beginSample(token: Token) {
+    const at = token.bytes.from;
+    const row = token.fields;
+    const allowed = ["sku","language","copies","edition","site","declaration","decl"];
+    requireInput(Object.keys(row).length>=6 && Object.keys(row).every(key=>allowed.includes(key)) &&
+      ["sku","language","copies","edition","site"].every(key=>Object.hasOwn(row,key)) &&
+      (Object.hasOwn(row,"declaration") || Object.hasOwn(row,"decl")),
+      "fields",at,"样刊标签的字段与交换约定不符");
+    const declarationText = row.declaration ?? row.decl ?? "";
+    this.sample = {sku:identifier(row.sku,"sku",at),language:language(row.language,at),
+      copies:quantity(row.copies,1,3000,"copies",at),edition:quantity(row.edition,1,9999,"book_edition",at),
+      site:identifier(row.site,"site",at),declaration:identifier(declarationText,"declaration",at),
       start:token.bytes,value:"",valueBytes:null};
   }
 
@@ -142,10 +242,32 @@ export class Exchange {
     this.book = null;
   }
 
+  private sampleTitle(token: Token): void {
+    const item = this.sample!;
+    const at = token.bytes.from;
+    if (token.kind === "text") {
+      requireInput(!item.valueBytes && Array.from(token.value).length <= 280,"title_limit",at,"样刊书名超出允许长度");
+      item.valueBytes = token.bytes;
+      item.value = token.value.normalize("NFC");
+      return;
+    }
+    requireInput(token.kind === "close" && (token.name === "sample" || token.name === "preview"),
+      "title",at,"样刊书名内不能嵌入其他标记");
+    requireInput(item.valueBytes && item.value.trim() && !/[\r\n\t]/.test(item.value),"title",at,"样刊书名为空或跨行");
+    this.record({kind:"sample",sku:item.sku,language:item.language,copies:item.copies,edition:item.edition,
+      site:item.site,declaration:item.declaration,title:item.value,
+      bytes:{from:item.start.from,to:token.bytes.to}, titleBytes:item.valueBytes});
+    this.sample = null;
+  }
+
   step(token: Token): void {
     const at = token.bytes.from;
     if (this.book) {
       this.title(token);
+      return;
+    }
+    if (this.sample) {
+      this.sampleTitle(token);
       return;
     }
     if (token.kind === "text") {
@@ -171,8 +293,25 @@ export class Exchange {
       current.cancelled = true;
       return;
     }
-    if (token.kind === "open" && token.name === "book") {
+    if (token.kind === "open" && (token.name === "book")) {
       this.beginBook(token);
+      return;
+    }
+    if (token.kind === "open" && (token.name === "sample" || token.name === "preview")) {
+      this.beginSample(token);
+      return;
+    }
+    if (token.kind === "empty" && (token.name === "lend" || token.name === "loan" || token.name === "borrow")) {
+      this.record(previewAllocation(token,"lend"));
+      return;
+    }
+    if (token.kind === "empty" && (token.name === "giveback" || token.name === "preview-return" ||
+      token.name === "loan-return" || token.name === "borrow-return")) {
+      this.record(previewAllocation(token,"giveback"));
+      return;
+    }
+    if (token.kind === "empty" && (token.name === "authorize" || token.name === "authorization" || token.name === "grant")) {
+      this.record(authorizationEntry(token));
       return;
     }
     requireInput(token.kind === "empty" && (token.name === "send" || token.name === "return" || token.name === "receive"),
@@ -181,6 +320,6 @@ export class Exchange {
   }
 
   finish(at: number): void {
-    requireInput(!this.open && !this.book,"open_batch",at,"最后一批材料没有完整收尾");
+    requireInput(!this.open && !this.book && !this.sample,"open_batch",at,"最后一批材料没有完整收尾");
   }
 }
